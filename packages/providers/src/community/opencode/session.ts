@@ -205,8 +205,12 @@ async function readStructuredOutput(
       query: { directory: cwd },
     });
     const info = response.data?.info;
-    if (isRecord(info) && 'structured_output' in info) {
-      return info.structured_output;
+    if (isRecord(info)) {
+      // The OpenCode SDK exposes the validated result as `info.structured`
+      // (see @opencode-ai/sdk AssistantMessage); older builds used
+      // `structured_output`. Read either so a node's output_format resolves.
+      const value = 'structured' in info ? info.structured : info.structured_output;
+      if (value !== undefined && value !== null) return value;
     }
   } catch (error) {
     getLog().warn(

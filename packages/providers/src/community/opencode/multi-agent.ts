@@ -56,8 +56,10 @@ async function readStructuredOutput(
       query: { directory: cwd },
     });
     const info = response.data?.info;
-    if (isRecord(info) && 'structured_output' in info) {
-      return info.structured_output;
+    if (isRecord(info)) {
+      // Read the SDK's `structured` field (with `structured_output` fallback).
+      const value = 'structured' in info ? info.structured : info.structured_output;
+      if (value !== undefined && value !== null) return value;
     }
   } catch (error) {
     getLog().warn(
