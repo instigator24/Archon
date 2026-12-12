@@ -64,14 +64,14 @@ nodes:
         repo: &repo
           type: object
           properties:
-            host: { type: string, pattern: '\S' }
-            path: { type: string, pattern: '\S' }
+            host: { type: string, minLength: 1 }
+            path: { type: string, minLength: 1 }
           required: [host, path]
         head_repo: *repo
-        head: { type: string, pattern: '\S' }
-        base: { type: string, pattern: '\S' }
+        head: { type: string, minLength: 1 }
+        base: { type: string, minLength: 1 }
         existing: { type: [integer, 'null'], minimum: 1 }
-        title: { type: string, pattern: '\S' }
+        title: { type: string, minLength: 1 }
         # The opening description; null when the run continues a pull request.
         body:
           type: [object, 'null']

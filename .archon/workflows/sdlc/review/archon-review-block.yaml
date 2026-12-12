@@ -137,7 +137,7 @@ nodes:
                 additionalProperties: false
                 properties:
                   part: { type: integer, minimum: 1 }
-                  items: { type: array, minItems: 1, items: { type: string, pattern: '\S' } }
+                  items: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
                 required: [part, items]
           required: [delivers, parts]
       required: [continuation, light, head, cursor, risks, execution, seams, code, tests, errors, docs, part]
@@ -168,8 +168,8 @@ nodes:
             repo:
               type: object
               properties:
-                host: { type: string, pattern: '\S' }
-                path: { type: string, pattern: '\S' }
+                host: { type: string, minLength: 1 }
+                path: { type: string, minLength: 1 }
               required: [host, path]
             number: { type: integer, minimum: 1 }
           required: [repo, number]
@@ -206,7 +206,7 @@ nodes:
         tests: { type: boolean }
         errors: { type: boolean }
         docs: { type: boolean }
-        reason: { type: string, pattern: '\S' }
+        reason: { type: string, minLength: 1 }
       required: [seams, code, tests, errors, docs, reason]
 
   # ── Lenses ────────────────────────────────────────────────────────
@@ -328,8 +328,8 @@ nodes:
           items:
             type: object
             properties:
-              title: { type: string, pattern: '\S' }
-              claim: { type: string, pattern: '\S' }
+              title: { type: string, minLength: 1 }
+              claim: { type: string, minLength: 1 }
               evidence: { type: array, items: { type: string }, minItems: 1 }
               relation: { type: string, enum: [unrelated, scope_conflict, note] }
               source_nodes: { type: array, items: { type: string }, minItems: 1 }
@@ -339,7 +339,7 @@ nodes:
         # then may the pull request close its issue.
         contract_left:
           type: array
-          items: { type: string, pattern: '\S' }
+          items: { type: string, minLength: 1 }
       required: [ready, action, findings_summary, report, discoveries, contract_left]
 
   # The reviewer judges and writes the report; this node owns the one public

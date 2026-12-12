@@ -249,11 +249,11 @@ nodes:
                 items:
                   type: object
                   properties:
-                    thread: { type: string, pattern: '\S' }
-                    reply: { type: string, pattern: '\S' }
+                    thread: { type: string, minLength: 1 }
+                    reply: { type: string, minLength: 1 }
                   required: [thread, reply]
               ask: { type: boolean }
-              summary: { type: string, pattern: '\S' }
+              summary: { type: string, minLength: 1 }
             required: [answers, ask, summary]
 
         # CI is the project's full validation: implementers run only focused checks.
@@ -278,7 +278,7 @@ nodes:
               state: { type: string, enum: [green, pr_caused, other] }
               # Whether the agent re-ran failed jobs it judged other, and how that ended.
               rerun: { type: string, enum: [none, green, red] }
-              summary: { type: string, pattern: '\S' }
+              summary: { type: string, minLength: 1 }
             required: [state, rerun, summary]
 
         # Posts and resolves settle-threads' answers, then reads what is still open,
@@ -364,7 +364,7 @@ nodes:
       type: object
       properties:
         changed: { type: boolean }
-        summary: { type: string, pattern: '\S' }
+        summary: { type: string, minLength: 1 }
       required: [changed, summary]
 
   # Composes the success-path report (scripts/outcome.ts): ready with the pull

@@ -87,15 +87,15 @@ nodes:
                 proposed_edits:
                   type: object
                   properties:
-                    title: { type: string, pattern: '\S' }
-                    body: { type: string, pattern: '\S' }
+                    title: { type: string, minLength: 1 }
+                    body: { type: string, minLength: 1 }
                   required: [title, body]
               required: [contract, proposed_edits]
             - type: object
               additionalProperties: false
               properties:
                 contract: { type: string, enum: [BLOCKED] }
-                blocked_reason: { type: string, pattern: '\S' }
+                blocked_reason: { type: string, minLength: 1 }
                 # URLs are verified references, never guesses.
                 blocked_by: { type: array, items: { type: string } }
               required: [contract, blocked_reason, blocked_by]
@@ -114,7 +114,7 @@ nodes:
                       additionalProperties: false
                       properties:
                         kind: { type: string, enum: [duplicate] }
-                        url: { type: string, pattern: '\S' }
+                        url: { type: string, minLength: 1 }
                         original: &item_ref
                           type: object
                           additionalProperties: false
@@ -122,8 +122,8 @@ nodes:
                             repo:
                               type: object
                               properties:
-                                host: { type: string, pattern: '\S' }
-                                path: { type: string, pattern: '\S' }
+                                host: { type: string, minLength: 1 }
+                                path: { type: string, minLength: 1 }
                               required: [host, path]
                               additionalProperties: false
                             number: { type: integer, minimum: 1 }
@@ -134,7 +134,7 @@ nodes:
                       additionalProperties: false
                       properties:
                         kind: { type: string, enum: [delivered] }
-                        url: { type: string, pattern: '\S' }
+                        url: { type: string, minLength: 1 }
                       required: [kind, url]
               required: [contract, closure]
         # Five judged fields, each a value and a one-line reason. Only type and
@@ -144,35 +144,35 @@ nodes:
           additionalProperties: false
           properties:
             value: { type: string, enum: [bug, feature, refactor, maintenance, docs, question] }
-            reason: { type: string, pattern: '\S' }
+            reason: { type: string, minLength: 1 }
           required: [value, reason]
         size: &size_field
           type: object
           additionalProperties: false
           properties:
             value: { type: string, enum: [s, m, l] }
-            reason: { type: string, pattern: '\S' }
+            reason: { type: string, minLength: 1 }
           required: [value, reason]
         complexity: &complexity_field
           type: object
           additionalProperties: false
           properties:
             value: { type: string, enum: [low, medium, high] }
-            reason: { type: string, pattern: '\S' }
+            reason: { type: string, minLength: 1 }
           required: [value, reason]
         importance: &importance_field
           type: object
           additionalProperties: false
           properties:
             value: { type: string, enum: [low, medium, high] }
-            reason: { type: string, pattern: '\S' }
+            reason: { type: string, minLength: 1 }
           required: [value, reason]
         urgency: &urgency_field
           type: object
           additionalProperties: false
           properties:
             value: { type: string, enum: [none, soon, now] }
-            reason: { type: string, pattern: '\S' }
+            reason: { type: string, minLength: 1 }
           required: [value, reason]
         # The tracker item the labels address: a qualified repository and a
         # positive number, or the empty repository with number 0 when the target
@@ -205,8 +205,8 @@ nodes:
             type: object
             additionalProperties: false
             properties:
-              url: { type: string, pattern: '\S' }
-              relation: { type: string, pattern: '\S' }
+              url: { type: string, minLength: 1 }
+              relation: { type: string, minLength: 1 }
             required: [url, relation]
         summary:
           type: string

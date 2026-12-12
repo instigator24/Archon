@@ -71,7 +71,7 @@ nodes:
           type: boolean
         open_questions:
           type: array
-          items: { type: string, pattern: '\S' }
+          items: { type: string, minLength: 1 }
         summary:
           type: string
         report:
