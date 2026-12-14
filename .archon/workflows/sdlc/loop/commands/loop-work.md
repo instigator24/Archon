@@ -24,6 +24,7 @@ If the move turns out to be wrong (the pull request was already merged, the issu
 
 ## Do it
 
+- **Delivery gate:** work on a new feature branch from the default branch, push it, and open a pull request. Never commit or push directly to `main`. Before you finish, run `gh pr view` and confirm the pull request exists; if it does not, create it. A branch with no PR is not delivered.
 - Work on the pull request's own branch, or a new branch from the default branch for a new issue. If git refuses because another worktree has the branch, use `git checkout -B <branch> origin/<branch> --ignore-other-worktrees`.
 - Bring a behind or conflicting branch up to date by merging the default branch in, resolving conflicts so both sides' intent survives. Never rebase or force-push.
 - Do the work properly. Stay within what the issue asks, but fix what is genuinely broken in your way. If the existing design is the real problem, say so in a new issue rather than patching around it.

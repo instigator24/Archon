@@ -22,6 +22,14 @@ function gh(args: string[]): unknown {
   return JSON.parse(result.stdout.toString());
 }
 
+function run(args: string[]): string {
+  const result = Bun.spawnSync(args, { stdout: 'pipe', stderr: 'pipe' });
+  if (result.exitCode !== 0) {
+    throw new Error(`${args.join(' ')} failed: ${result.stderr.toString().trim()}`);
+  }
+  return result.stdout.toString().trim();
+}
+
 function findPr(): string {
   if (chosen !== '') return chosen;
   const named = [...reports.matchAll(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g)].map(m => m[0]);
@@ -37,7 +45,31 @@ function findPr(): string {
   return closing.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.url ?? '';
 }
 
-const pr = findPr();
+function ensurePr(): string {
+  const branch = run(['git', 'rev-parse', '--abbrev-ref', 'HEAD']);
+  if (branch === 'main' || branch === 'master') {
+    throw new Error(`builder left the work on ${branch}; refusing to deliver without a feature branch`);
+  }
+  const issue = /\/issues\/(\d+)\/?$/.exec(target)?.[1];
+  if (issue === undefined) return '';
+  const ahead = Number(run(['git', 'rev-list', '--count', `origin/main..${branch}`]));
+  if (!Number.isFinite(ahead) || ahead < 1) {
+    throw new Error(`branch ${branch} has no commits ahead of origin/main; nothing to deliver`);
+  }
+  const existing = run(['gh', 'pr', 'list', '--head', branch, '--state', 'open', '--json', 'url', '--jq', '.[0].url']);
+  if (existing !== '') return existing;
+  const title = run(['gh', 'issue', 'view', issue, '--json', 'title', '--jq', '.title']);
+  run(['git', 'push', '-u', 'origin', branch]);
+  return run([
+    'gh', 'pr', 'create',
+    '--base', 'main',
+    '--head', branch,
+    '--title', title,
+    '--body', `Closes #${issue}\n\nCreated by archon-loop after the builder left the branch without a pull request.`,
+  ]);
+}
+
+const pr = findPr() || ensurePr();
 if (pr === '') {
   emit({ pr: '', head: '', base: '', files: '', started });
 } else {
