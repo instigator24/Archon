@@ -175,7 +175,7 @@ nodes:
     depends_on: [subject]
 
   - id: check-app
-    command: loop-check-app
+    command: loop-check-app-freeform
     context: fresh
     idle_timeout: 2700000
     depends_on: [subject, briefs]
@@ -199,30 +199,10 @@ nodes:
       depth: "$pick.output.depth"
       runtime: "$INPUTS.runtime"
       holdout: "$INPUTS.holdout"
-    output_format:
-      type: object
-      properties:
-        pr: { type: string }
-        head: { type: string }
-        merged_with: { type: string }
-        lines:
-          type: array
-          items:
-            type: object
-            properties:
-              id: { type: string }
-              kind: { type: string, enum: [criterion, holdout, probe, defect] }
-              verdict: { type: string, enum: [PASS, FAIL, INCOMPLETE, OK, SURPRISE, DEFECT, QUESTION] }
-              text: { type: string }
-              evidence: { type: array, items: { type: string } }
-              pre_existing: { type: string }
-              defect: { type: string }
-              carried_from: { type: string }
-            required: [id, kind, verdict, text, evidence, pre_existing, defect, carried_from]
-        noticed: { type: array, items: { type: string } }
-        overall: { type: string, enum: [PASS, FAIL, NO PR] }
-        summary: { type: string }
-      required: [pr, head, merged_with, lines, noticed, overall, summary]
+  - id: check-app-format
+    script: check-app-format
+    runtime: bun
+    depends_on: [check-app]
 
   # No model: every line of the app check's report must cite evidence written during
   # the check, every cited image must have been opened, and Overall must agree with
@@ -230,9 +210,9 @@ nodes:
   - id: evidence
     script: evidence
     runtime: bun
-    depends_on: [subject, check-app]
+    depends_on: [subject, check-app-format]
     with:
-      report: "$check-app.output"
+      report: "$check-app-format.output"
       started: "$subject.output.started"
     output_format:
       type: object
@@ -251,21 +231,21 @@ nodes:
   - id: handoff
     script: handoff
     runtime: bun
-    depends_on: [check-app, evidence]
+    depends_on: [check-app-format, evidence]
     with:
       builder: { from: "$build.output", if_skipped: "" }
       # A complex lap that stopped short of a pull request still produced a
       # finding (its triage, plan or investigation in this run's artifacts);
       # the reviewer posts it so the next lap starts from it.
       ship: { from: "$ship.output", if_skipped: "" }
-      app_check: "$check-app.output"
+      app_check: "$check-app-format.output"
       evidence_problems: "$evidence.output.problems"
 
   - id: review
     command: loop-review
     context: fresh
     idle_timeout: 2700000
-    depends_on: [check-app, evidence, handoff]
+    depends_on: [check-app-format, evidence, handoff]
     agents: *holdout-agents
     with:
       route: "$pick.output.route"
@@ -314,7 +294,7 @@ nodes:
   - id: land
     script: land
     runtime: bun
-    depends_on: [subject, check-app, evidence, review]
+    depends_on: [subject, check-app-format, evidence, review]
     when: "$review.output.outcome == 'merge' && $INPUTS.merge == 'auto'"
     with:
       pr: "$review.output.pr"
@@ -324,7 +304,7 @@ nodes:
       judge_changes: "$review.output.judge_changes"
       route: "$pick.output.route"
       target: "$pick.output.target"
-      report: "$check-app.output"
+      report: "$check-app-format.output"
       evidence_problems: "$evidence.output.problems"
       review_started: "$evidence.output.checked_at"
       files: "$subject.output.files"
