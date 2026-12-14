@@ -54,7 +54,16 @@ function ensurePr(): string {
   if (issue === undefined) return '';
   const ahead = Number(run(['git', 'rev-list', '--count', `origin/main..${branch}`]));
   if (!Number.isFinite(ahead) || ahead < 1) {
-    throw new Error(`branch ${branch} has no commits ahead of origin/main; nothing to deliver`);
+    const dirty = run(['git', 'status', '--porcelain']);
+    if (dirty === '') {
+      throw new Error(`branch ${branch} has no commits ahead of origin/main; nothing to deliver`);
+    }
+    run(['git', 'add', '-A']);
+    run(['git', 'commit', '-m', `Deliver #${issue}: automated commit from archon-loop`]);
+    const committed = Number(run(['git', 'rev-list', '--count', `origin/main..${branch}`]));
+    if (!Number.isFinite(committed) || committed < 1) {
+      throw new Error(`branch ${branch} still has no commits after auto-commit`);
+    }
   }
   const existing = run(['gh', 'pr', 'list', '--head', branch, '--state', 'open', '--json', 'url', '--jq', '.[0].url']);
   if (existing !== '') return existing;
