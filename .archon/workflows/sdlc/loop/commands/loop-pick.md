@@ -44,6 +44,8 @@ yourself.
 
 **Caps.** Count this loop's attempts on the item you would pick: builder reports and attempt notes that did not move it closer, and runs that produced no pull request. Count review send-backs (`Loop review: sent back`) and merge-gate refusals (`Loop review: not merged`) together. At $INPUTS.attempts attempts or $INPUTS.rejections send-backs, stop retrying it: label it `needs-owner`, comment one short paragraph on what blocks it and the decision that would unblock it, and choose the next move instead.
 
+If a ready pull request has no review record and its most recent two continue laps both failed before a review (for example `check-app` produced no report or `review` returned no schema-valid result), do not choose a third `continue`: label its work item `needs-owner`, comment what blocks it, and choose the next move.
+
 ## Route
 
 Decide how the chosen work should be built.

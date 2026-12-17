@@ -130,6 +130,11 @@ Write the JSON object to `$ARTIFACTS_DIR/check-app-report.json` with the `Write`
 tool. Do not print it and do not return it as structured output. A deterministic
 parser reads that file; a missing or malformed file fails the node.
 
+Before you end, verify the file exists and is non-empty with
+`test -s "$ARTIFACTS_DIR/check-app-report.json"`. If the Write tool is unavailable
+or fails, write the same JSON with `bash` using a quoted heredoc and verify it
+again. Do not end the run with a missing report.
+
 Use exactly this shape:
 
 ```json
