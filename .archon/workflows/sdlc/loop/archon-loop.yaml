@@ -69,7 +69,7 @@ nodes:
   # Choose one move and how to build it. `none` is a real route, so every later
   # `when:` can read this node's fields: it always runs.
   - id: pick
-    model: ollama/deepseek-v4.1-flash:cloud
+    model: opencode/sparky/nemochonk-95b
     command: loop-pick
     context: fresh
     idle_timeout: 2700000
