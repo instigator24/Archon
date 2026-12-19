@@ -55,6 +55,41 @@ export interface Workability {
   readonly waiting: { readonly kind: 'issue' | 'pull'; readonly number: number; readonly why: string }[];
 }
 
+/** How a reviewer's run ends is recorded on one comment: `Loop review:` then the decision. */
+export const REVIEW_PREFIX = 'Loop review: ';
+
+/**
+ * What the record says this loop already spent on one item, counted from comments
+ * alone. Pick used to count these itself; a count a model keeps is not a fact the
+ * scheduler can share, so this is the count, and pick reads it.
+ */
+export interface ReviewHistory {
+  /** `sent back`: the reviewer sent the change back for another attempt. */
+  readonly sendBacks: number;
+  /** `not merged`: the merge gate refused a merge the reviewer decided. */
+  readonly refusals: number;
+  /** `no pull request`: a lap that delivered nothing the reviewer could review. */
+  readonly noPullRequest: number;
+  /** Every review record, whatever it decided. */
+  readonly reviews: number;
+  /** Laps this loop claimed the item for; a claim lost to another run is not a lap. */
+  readonly laps: number;
+  /** Laps that ended without leaving a review record. */
+  readonly failedLaps: number;
+  /** Whether the last two laps both ended without a review record. */
+  readonly lastTwoFailed: boolean;
+}
+
+/** Where the loop stops retrying an item and returns it to the owner. */
+export interface Caps {
+  /** Send-backs plus merge-gate refusals; also how many laps with no pull request stop an item on their own. */
+  readonly rejections: number;
+  /** Laps that delivered nothing, counted from `no pull request` records and failed laps. */
+  readonly attempts: number;
+}
+
+export const DEFAULT_CAPS: Caps = { rejections: 2, attempts: 3 };
+
 /** The label an owner decision carries; the loop never works an item under it. */
 export const OWNER_LABEL = 'needs-owner';
 
@@ -104,6 +139,60 @@ export function liveClaimComments(
 }
 
 /**
+ * Count the record on one item's comments. A lap is a claim comment (live or released;
+ * a withdrawn claim lost the race and is no lap); the record it left is the `Loop review:`
+ * comment posted from its claim onward, up to the next claim. A lap with none failed
+ * before the review, which is what the dispatcher counts as an attempt that produced nothing.
+ */
+export function reviewHistory(comments: readonly BoardComment[]): ReviewHistory {
+  const at = (comment: BoardComment): number => Date.parse(comment.createdAt);
+  const ordered = [...comments].sort((left, right) => at(left) - at(right));
+  const reviews = ordered.filter(comment => comment.body.startsWith(REVIEW_PREFIX));
+  const decision = (comment: BoardComment): string =>
+    (comment.body.split(/\r?\n/, 1)[0] ?? '').slice(REVIEW_PREFIX.length).trim().toLowerCase();
+  const laps = ordered.filter(comment => /^Loop claim(?:: | released: )run \S/.test(comment.body));
+  const failed = laps.filter((lap, index) => {
+    const until = index + 1 < laps.length ? at(laps[index + 1]) : Number.POSITIVE_INFINITY;
+    return !reviews.some(review => at(review) >= at(lap) && at(review) < until);
+  });
+  const lastTwo = laps.length >= 2 && failed.includes(laps[laps.length - 1]) && failed.includes(laps[laps.length - 2]);
+  return {
+    sendBacks: reviews.filter(review => decision(review).startsWith('sent back')).length,
+    refusals: reviews.filter(review => decision(review).startsWith('not merged')).length,
+    noPullRequest: reviews.filter(review => decision(review).startsWith('no pull request')).length,
+    reviews: reviews.length,
+    laps: laps.length,
+    failedLaps: failed.length,
+    lastTwoFailed: lastTwo,
+  };
+}
+
+/**
+ * Why the loop stops retrying an item, on the record alone; null while it may be worked.
+ * Every rule is one the dispatcher and the reviewer already apply to their own count of
+ * the same comments; here the count is not left to a reader.
+ */
+export function cappedBy(history: ReviewHistory, caps: Caps = DEFAULT_CAPS): string | null {
+  const sendBacks = history.sendBacks + history.refusals;
+  if (sendBacks >= caps.rejections) {
+    return `at the send-back cap (${history.sendBacks} send-backs and ${history.refusals} merge refusals, cap ${caps.rejections})`;
+  }
+  const empty = history.noPullRequest + history.failedLaps;
+  if (empty >= caps.attempts) {
+    return `at the attempt cap (${history.noPullRequest} laps with no pull request and ${history.failedLaps} failed laps, cap ${caps.attempts})`;
+  }
+  // A lap that delivered nothing to review is a spent lap on its own: two such records
+  // stop the item before the attempt cap, the way two failed laps before a review do.
+  if (history.noPullRequest >= caps.rejections) {
+    return `${history.noPullRequest} laps with no pull request (cap ${caps.rejections})`;
+  }
+  if (history.reviews === 0 && history.lastTwoFailed) {
+    return 'its last two laps failed before a review';
+  }
+  return null;
+}
+
+/**
  * The board as a lap would find it. `endedRuns` are runs the scheduler knows have
  * finished, failed or been cancelled: a run killed before its release step never frees
  * its item, so its claim is treated as dead here and returned in `ended` for release.
@@ -112,7 +201,8 @@ export function workability(
   board: Board,
   expiryHours: number,
   now = Date.now(),
-  endedRuns: ReadonlySet<string> = new Set()
+  endedRuns: ReadonlySet<string> = new Set(),
+  caps: Caps = DEFAULT_CAPS
 ): Workability {
   const openIssues = new Set(board.issues.map(item => item.number));
   const openPulls = new Set(board.pulls.map(item => item.number));
@@ -147,18 +237,28 @@ export function workability(
     const owner = pull.labels.includes(OWNER_LABEL) ||
       linked.some(n => board.issues.find(i => i.number === n)?.labels.includes(OWNER_LABEL));
     const holder = claimed.get(`pull:${pull.number}`) ?? linked.map(n => claimed.get(`issue:${n}`)).find(Boolean);
+    // A pull request's record is its own comments and its work item's: laps are claimed
+    // on the issue, reviews are posted on the pull request.
+    const record = reviewHistory([
+      ...pull.comments,
+      ...board.issues.filter(issue => linked.includes(issue.number)).flatMap(issue => issue.comments),
+    ]);
+    const capped = cappedBy(record, caps);
     if (owner) waiting.push({ kind: 'pull', number: pull.number, why: OWNER_LABEL });
     else if (holder) waiting.push({ kind: 'pull', number: pull.number, why: `claimed by run ${holder}` });
+    else if (capped !== null) waiting.push({ kind: 'pull', number: pull.number, why: capped });
     else workable.push({ kind: 'pull', number: pull.number });
   }
   for (const issue of board.issues) {
     const blockers = dependencies(issue.body).filter(n => openIssues.has(n) || openPulls.has(n));
     const holder = claimed.get(`issue:${issue.number}`);
+    const capped = cappedBy(reviewHistory(issue.comments), caps);
     let why: string | null = null;
     if (MANAGER_TITLES.has(issue.title.trim())) why = "the manager's own record";
     else if (issue.labels.includes(OWNER_LABEL)) why = OWNER_LABEL;
     else if (deliveredBy.has(issue.number)) why = `delivered by pull request #${deliveredBy.get(issue.number)}`;
     else if (holder) why = `claimed by run ${holder}`;
+    else if (capped !== null) why = capped;
     else if (blockers.length > 0) why = `depends on ${blockers.map(n => `#${n}`).join(', ')}`;
     if (why === null) workable.push({ kind: 'issue', number: issue.number });
     else waiting.push({ kind: 'issue', number: issue.number, why });

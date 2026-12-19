@@ -2,6 +2,10 @@
 # reports the item held by the other run, so this run builds nothing, checks
 # nothing, reviews nothing and has no claim to release; an unstubbed node that
 # ran would fail the fixture.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: simple
   target: "https://github.com/example/app/issues/5"
@@ -16,4 +20,4 @@ claim:
   reason: "stub: run other-run claimed https://github.com/example/app/issues/5 first; this run does no work this lap"
 fixture:
   expect: completed
-  reached: [pick, claim]
+  reached: [history, pick, claim]

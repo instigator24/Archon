@@ -66,18 +66,39 @@ inputs:
       (it died). Longer than the longest lap; a run that ends releases its claim.
 
 nodes:
+  # What the loop already spent on every open item, counted from the record (claims and
+  # `Loop review:` comments) with no model. Pick reads the counts instead of counting.
+  - id: history
+    script: history
+    runtime: bun
+    # A `gh` hiccup is retried once; a second failure fails the lap before any claim is posted.
+    retry: { max_attempts: 1, on_error: all }
+    with:
+      attempts: "$INPUTS.attempts"
+      rejections: "$INPUTS.rejections"
+    output_format:
+      type: object
+      properties:
+        file: { type: string }
+        capped: { type: array, items: { type: string } }
+      required: [file, capped]
+
   # Choose one move and how to build it. `none` is a real route, so every later
-  # `when:` can read this node's fields: it always runs.
+  # `when:` can read this node's fields: it always runs. A verdict that fails its
+  # contract is retried once: under OpenCode the engine does not re-ask a structured answer.
   - id: pick
     model: medium
     command: loop-pick
     context: fresh
     idle_timeout: 2700000
+    retry: { max_attempts: 1, on_error: all }
+    depends_on: [history]
     with:
       runtime: "$INPUTS.runtime"
       attempts: "$INPUTS.attempts"
       rejections: "$INPUTS.rejections"
       claim_hours: "$INPUTS.claim_hours"
+      history: "$history.output.file"
     output_format:
       type: object
       properties:
@@ -153,6 +174,7 @@ nodes:
     with:
       target: "$pick.output.target"
       pr: "$pick.output.pr"
+      protected_paths: "$INPUTS.protected_paths"
       builder: { from: "$build.output", if_skipped: "" }
       ship: { from: "$ship.output", if_skipped: "" }
     output_format:
@@ -162,8 +184,10 @@ nodes:
         head: { type: string }
         base: { type: string }
         files: { type: string }
+        # The changed files only the owner may change; the merge gate refuses them.
+        protected: { type: string }
         started: { type: string }
-      required: [pr, head, base, files, started]
+      required: [pr, head, base, files, protected, started]
 
   # Black-box check: runs the app against the contract and the holdout before it
   # reads any diff, on the pull request merged with the current default branch. Its
@@ -241,11 +265,17 @@ nodes:
       ship: { from: "$ship.output", if_skipped: "" }
       app_check: "$check-app-format.output"
       evidence_problems: "$evidence.output.problems"
+      protected: "$subject.output.protected"
 
+  # The reviewer writes its verdict to a file and a script certifies it (the app check's
+  # pattern): under OpenCode the engine never re-asks a structured answer, so a verdict
+  # asked for as structured output failed the node on any lapse. A failed review agent
+  # is retried once on any error; a missing or malformed verdict file fails the next node.
   - id: review
     command: loop-review
     context: fresh
     idle_timeout: 2700000
+    retry: { max_attempts: 1, on_error: all }
     depends_on: [check-app-format, evidence, handoff]
     agents: *holdout-agents
     with:
@@ -258,6 +288,14 @@ nodes:
       holdout: "$INPUTS.holdout"
       merge: "$INPUTS.merge"
       rejections: "$INPUTS.rejections"
+
+  # No model: the verdict is what the reviewer wrote to review-verdict.json, validated
+  # against the vocabulary the merge gate reads. Nothing else of the reviewer's text
+  # reaches a gate.
+  - id: review-format
+    script: review-format
+    runtime: bun
+    depends_on: [review]
     output_format:
       type: object
       properties:
@@ -295,14 +333,14 @@ nodes:
   - id: land
     script: land
     runtime: bun
-    depends_on: [subject, check-app-format, evidence, review]
-    when: "$review.output.outcome == 'merge' && $INPUTS.merge == 'auto'"
+    depends_on: [subject, check-app-format, evidence, review-format]
+    when: "$review-format.output.outcome == 'merge' && $INPUTS.merge == 'auto'"
     with:
-      pr: "$review.output.pr"
-      sha: "$review.output.sha"
-      delivers: "$review.output.delivers"
-      dispositions: "$review.output.dispositions"
-      judge_changes: "$review.output.judge_changes"
+      pr: "$review-format.output.pr"
+      sha: "$review-format.output.sha"
+      delivers: "$review-format.output.delivers"
+      dispositions: "$review-format.output.dispositions"
+      judge_changes: "$review-format.output.judge_changes"
       route: "$pick.output.route"
       target: "$pick.output.target"
       report: "$check-app-format.output"
@@ -329,13 +367,15 @@ nodes:
       identity: ""
 
   # Free the work item for the next lap however this run ended: after review and
-  # deploy finished, failed or were skipped.
+  # deploy finished, failed or were skipped. The condition reads pick alone: claim can
+  # fail after it posted this run's claim, and that claim must be released too; release
+  # finds its own claim by run id and reports when there is none.
   - id: release
     script: release
     runtime: bun
     depends_on: [claim, review, land, deploy]
     trigger_rule: all_done
-    when: "$pick.output.route != 'none' && $claim.output.held == 'true'"
+    when: "$pick.output.route != 'none'"
     with:
       target: "$pick.output.target"
       pr: "$pick.output.pr"

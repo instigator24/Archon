@@ -327,7 +327,13 @@ describe('loop wiring', () => {
     const checkApp = node('check-app');
     expect(checkApp).not.toContain('$build.output');
     expect(checkApp).not.toContain('$ship.output');
-    expect(checkApp).toContain('output_format');
+    // The agent writes its report to a file; a script with no model certifies it, and only
+    // that script's output is read by anything downstream.
+    expect(checkApp).not.toContain('output_format');
+    const certified = node('check-app-format');
+    expect(certified).toContain('script: check-app-format');
+    expect(certified).toContain('depends_on: [check-app]');
+    expect(certified).not.toMatch(/\n\s+model:/);
     const prompt = readFileSync(resolve(pack, 'loop/commands/loop-check-app.md'), 'utf8');
     expect(prompt).not.toContain('$INPUTS.builder');
     expect(prompt).not.toContain('$INPUTS.ship');
@@ -350,14 +356,30 @@ describe('loop wiring', () => {
     expect(pick).not.toContain('lowest number first unless');
   });
 
-  it('the merge goes through the gate: review decides, land merges, deploy follows land', () => {
+  it('the merge goes through the gate: review decides by file, a script certifies it, land merges', () => {
     expect(node('evidence')).toContain('script: evidence');
     expect(node('land')).toContain('script: land');
-    expect(node('land')).toContain("$review.output.outcome == 'merge'");
+    // The reviewer's verdict is the file it wrote, parsed by a script with no model; the
+    // reviewer node itself declares no structured output (under OpenCode it is never re-asked).
+    const review = node('review');
+    expect(review).toContain('command: loop-review');
+    expect(review).not.toContain('output_format');
+    expect(review).toContain('retry: { max_attempts: 1, on_error: all }');
+    const certified = node('review-format');
+    expect(certified).toContain('script: review-format');
+    expect(certified).toContain('depends_on: [review]');
+    expect(certified).toContain('output_format');
+    expect(node('land')).toContain("$review-format.output.outcome == 'merge'");
+    expect(node('land')).not.toContain('$review.output');
+    // A claim posted by a run whose claim step then failed is still released: the condition
+    // must not read the claim node's own output.
+    expect(node('release')).toContain("when: \"$pick.output.route != 'none'\"");
+    expect(node('release')).not.toContain('$claim.output.held');
     expect(node('deploy')).toContain("$land.output.outcome == 'merged'");
-    const review = readFileSync(resolve(pack, 'loop/commands/loop-review.md'), 'utf8');
-    expect(review).toContain('Never run `gh pr merge` yourself');
-    expect(review).not.toMatch(/gh pr merge <n> --squash/);
+    const prompt = readFileSync(resolve(pack, 'loop/commands/loop-review.md'), 'utf8');
+    expect(prompt).toContain('review-verdict.json');
+    expect(prompt).toContain('Never run `gh pr merge` yourself');
+    expect(prompt).not.toMatch(/gh pr merge <n> --squash/);
   });
 
   it('shared pack text names no particular wrapper around Archon', () => {

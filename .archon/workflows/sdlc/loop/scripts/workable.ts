@@ -8,13 +8,17 @@
  * a claim one of them still holds is released the way the run's own release step would
  * have, because a run killed before that step never frees its item.
  *
+ * An item the record shows at a cap (`Loop review:` comments counted in `.shared/workable.ts`)
+ * is listed in `waiting` with that reason, so no lap starts for it; the dispatcher labels it.
+ * `INPUTS_REJECTIONS` and `INPUTS_ATTEMPTS` carry the workflow's caps when the scheduler has them.
+ *
  * Output: `{ "workable": [{kind, number}], "claims": [{kind, number, run}], "ended": [...], "waiting": [...],
  * "updated" }`, `updated` being the newest `updatedAt` of any open item.
  */
 
 import { expiryHours } from '../../.shared/claims.ts';
 import { trimmed } from '../../.shared/io.ts';
-import { workability, type BoardItem } from '../../.shared/workable.ts';
+import { workability, type BoardItem, type Caps } from '../../.shared/workable.ts';
 
 function gh(args: string[]): unknown {
   const result = Bun.spawnSync(['gh', ...args], { stdout: 'pipe', stderr: 'pipe' });
@@ -64,7 +68,17 @@ const endedRuns = new Set(
     .map(run => run.trim())
     .filter(run => run !== '')
 );
-const result = workability(board, expiryHours(trimmed(process.env.INPUTS_CLAIM_HOURS)), Date.now(), endedRuns);
+// The same caps pick is given (`attempts`, `rejections`), so an item the record shows at a cap
+// holds back a lap here exactly when the dispatcher would hand it to the owner.
+const rejectionText = trimmed(process.env.INPUTS_REJECTIONS);
+const attemptText = trimmed(process.env.INPUTS_ATTEMPTS);
+const rejections = Number(rejectionText === '' ? 2 : rejectionText);
+const attempts = Number(attemptText === '' ? 3 : attemptText);
+const caps: Caps = {
+  rejections: Number.isInteger(rejections) && rejections >= 1 ? rejections : 2,
+  attempts: Number.isInteger(attempts) && attempts >= 1 ? attempts : 3,
+};
+const result = workability(board, expiryHours(trimmed(process.env.INPUTS_CLAIM_HOURS)), Date.now(), endedRuns, caps);
 for (const claim of result.ended) {
   const id = /#issuecomment-(\d+)$/.exec(claim.url)?.[1];
   if (id === undefined) continue;

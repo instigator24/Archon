@@ -17,4 +17,5 @@ writeFileSync(join(dir, 'builder.md'), text(process.env.INPUTS_BUILDER));
 writeFileSync(join(dir, 'ship.json'), text(process.env.INPUTS_SHIP));
 writeFileSync(join(dir, 'app-check.json'), text(process.env.INPUTS_APP_CHECK));
 writeFileSync(join(dir, 'evidence-problems.txt'), text(process.env.INPUTS_EVIDENCE_PROBLEMS));
+writeFileSync(join(dir, 'protected-paths.txt'), text(process.env.INPUTS_PROTECTED));
 emit({ dir });

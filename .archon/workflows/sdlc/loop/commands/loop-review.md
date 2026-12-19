@@ -23,6 +23,8 @@ every cited image must have been opened, and Overall must agree with the lines):
 
 Its problems, if any: `$INPUTS.handoff/evidence-problems.txt`.
 
+The files this change touches that only the owner may change, named from the pull request's file list against the project's protected paths (empty when none, which is the usual case): `$INPUTS.handoff/protected-paths.txt`
+
 ## When there is nothing to review
 
 If the app check's `overall` is `NO PR`, nothing was delivered. Leave one comment on the work item starting
@@ -99,6 +101,8 @@ file changed; the project's checks pass on the commit you name.
 
 **Return to the owner** (`needs-owner`) when the work item itself is wrong, impossible, contradicts the product document, needs a product decision, changes what a check judges without approval, or has hit the send-back cap. Label the work item (and the pull request) `needs-owner` and say exactly what decision is needed, with the options you see.
 
+Check `$INPUTS.handoff/protected-paths.txt` before any of this. When it names files, the merge gate refuses this pull request whatever you decide, and another lap would spend its check and review on it only to be refused again: do not merge and do not send it back. Return the item to the owner now (`needs-owner`), naming the files, and say that the owner merges the change by hand if it is intended. When it says the protected paths cannot be read, do the same and say that.
+
 Holdout scenarios are private: describe a holdout failure as the behaviour a user sees, never by quoting the scenario or its thresholds.
 
 ## Always
@@ -112,6 +116,40 @@ Leave exactly one comment on the pull request (or the work item, when there is n
 - Kill processes by name, or close browser sessions you did not open (`agent-browser close --all` closes other runs' browsers). Stop only processes you started, by the process ID you recorded, and stop all of them before you finish. Give every wait a timeout.
 - Move the mouse, type into, focus or show windows on the owner's desktop.
 
-## Output
+## Output file — required
 
-Return the structured verdict: `outcome` (`merge`, `sent-back`, `needs-owner`, `approved` or `nothing`), `pr` (the pull request URL, or empty), `sha` (the head commit for `merge`, otherwise the head you reviewed or empty), `delivers` (`all`, `part` or `none`), `dispositions` (one `{line, action, file, issue, reason}` per line above, empty strings where a field does not apply; an empty list when there are none), `judge_changes` (one `{file, change, approval}` for every change to what a check judges, as described under Look: `approval` is the link to the owner's words that approve this change, the issue or the `Owner decision` or `Manager decision` comment, as the URL alone (`https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`); an empty list when the diff changes no check's judgement; the merge gate refuses an entry with no approval), and `reason` (one sentence).
+Write the verdict as a JSON object to `$ARTIFACTS_DIR/review-verdict.json` with the `Write`
+tool. Do not print it and do not return it as structured output. A deterministic parser
+reads that file; a missing or malformed file fails the step after you, and nothing you
+decided is carried out.
+
+Before you end, verify the file exists and is non-empty with
+`test -s "$ARTIFACTS_DIR/review-verdict.json"`. If the Write tool is unavailable or fails,
+write the same JSON with `bash` using a quoted heredoc and verify it again. Do not end the
+run with a missing verdict.
+
+The object has exactly these fields:
+
+- `outcome`: `merge`, `sent-back`, `needs-owner`, `approved` or `nothing`.
+- `pr`: the pull request URL, or empty.
+- `sha`: the head commit for `merge` (required there), otherwise the head you reviewed or empty.
+- `delivers`: `all`, `part` or `none`.
+- `dispositions`: one `{line, action, file, issue, reason}` per line above, empty strings where a field does not apply; an empty list when there are none. `action` is `blocks`, `rechecked`, `pre-existing`, `issue` or `accepted`.
+- `judge_changes`: one `{file, change, approval}` for every change to what a check judges, as described under Look: `approval` is the link to the owner's words that approve this change, the issue or the `Owner decision` or `Manager decision` comment, as the URL alone (`https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`); an empty list when the diff changes no check's judgement (the merge gate refuses an entry with no approval).
+- `reason`: one sentence.
+
+Use exactly this shape:
+
+```json
+{
+  "outcome": "sent-back",
+  "pr": "https://github.com/.../pull/7",
+  "sha": "def5678",
+  "delivers": "none",
+  "dispositions": [
+    { "line": "C1", "action": "blocks", "file": "", "issue": "", "reason": "the skipped test is still skipped" }
+  ],
+  "judge_changes": [],
+  "reason": "one sentence"
+}
+```

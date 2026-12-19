@@ -3,6 +3,10 @@
 # way observed defects used to be graded PASS. Its evidence files were never written
 # either. The evidence check refuses the report, and the reviewer is told why before it
 # decides; the merge gate would refuse the same report.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: simple
   target: "https://github.com/example/app/issues/5"
@@ -17,6 +21,7 @@ subject:
   head: "abc1234"
   base: main
   files: "app/gate.py"
+  protected: ''
   started: "1700000000000"
 check-app:
   pr: "https://github.com/example/app/pull/9"
@@ -50,7 +55,45 @@ check-app:
   noticed: []
   overall: "PASS"
   summary: "stub: one defect seen, graded PASS anyway"
-review:
+check-app-format:
+  pr: "https://github.com/example/app/pull/9"
+  head: "abc1234"
+  merged_with: "abc1234"
+  lines:
+  - id: C1
+    kind: criterion
+    verdict: PASS
+    text: "the gate reports why it is shut: the reason is shown"
+    evidence: ["/artifacts/c1.txt"]
+    pre_existing: ""
+    defect: ""
+    carried_from: ""
+  - id: P1
+    kind: probe
+    verdict: SURPRISE
+    text: "shut gate / walk into it: walked straight through"
+    evidence: ["/artifacts/p1.png"]
+    pre_existing: ""
+    defect: "D1"
+    carried_from: ""
+  - id: D1
+    kind: defect
+    verdict: DEFECT
+    text: "walking into the shut gate carries the user through it"
+    evidence: ["/artifacts/p1.png"]
+    pre_existing: ""
+    defect: ""
+    carried_from: ""
+  noticed: []
+  overall: "PASS"
+  summary: "stub: one defect seen, graded PASS anyway"
+# The deterministic parser emits the object the agent wrote to its report file.
+
+review: "stub: the reviewer wrote review-verdict.json"
+
+# The deterministic parser emits the verdict the reviewer wrote to its file.
+
+review-format:
   outcome: sent-back
   pr: "https://github.com/example/app/pull/9"
   sha: abc1234
@@ -75,7 +118,7 @@ handoff:
 
 fixture:
   expect: completed
-  reached: [pick, claim, build, subject, check-app, evidence, handoff, review, release]
+  reached: [history, pick, claim, build, subject, check-app, check-app-format, evidence, handoff, review, review-format, release]
   resolved-text-contains:
     review: "handoff/app-check.json"
   inputs:

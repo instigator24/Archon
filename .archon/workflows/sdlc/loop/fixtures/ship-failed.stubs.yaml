@@ -1,6 +1,10 @@
 # Dry-run fixture: ship fails at its green gate (run with --exec-code: the real gate
 # refuses). check-app joins with all_done, so both reviewers still run and the
 # reviewer records the attempt on the work item instead of a silent failed run.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: complex
   target: https://github.com/example/app/issues/6
@@ -9,27 +13,20 @@ pick:
   depth: normal
   area: app/
   reason: 'stub: tags need a migration and search across modules'
+# The triage block's contract, as its own deliver fixture stubs it: the decision is one
+# value, and the report pointer names an artifact the fixture does not need to hold.
 ship__triage__triage:
-  contract: READY
-  route: deliver
-  design_first: false
-  complexity: small
-  item:
-    repo:
-      host: ''
-      path: ''
-    number: 0
+  decision: { contract: READY, route: deliver }
+  type: { value: feature, reason: "stub: asks for new behavior" }
+  size: { value: s, reason: "stub: size" }
+  complexity: { value: low, reason: "stub: complexity" }
+  importance: { value: medium, reason: "stub: importance" }
+  urgency: { value: none, reason: "stub: urgency" }
+  item: { repo: { host: '', path: '' }, number: 0 }
   area_labels: []
-  proposed_edits:
-    title: ''
-    body: ''
-  blocked_reason: ''
-  blocked_by: []
+  related: []
+  report: { type: archon_artifact, run_id: fixture-run, path: triage.md }
   summary: 'stub: current code confirms a complete work order'
-  report:
-    type: archon_artifact
-    run_id: fixture-run
-    path: triage.md
 ship__gate-direct: '{"gate":"direct"}'
 ship__deliver__impl__implement:
   done: true
@@ -42,6 +39,7 @@ subject:
   head: ""
   base: ""
   files: ""
+  protected: ''
   started: "1700000000000"
 check-app:
   pr: ""
@@ -51,12 +49,26 @@ check-app:
   noticed: []
   overall: "NO PR"
   summary: "the issue has no open pull request; the pipeline stopped before publishing"
+check-app-format:
+  pr: ""
+  head: ""
+  merged_with: ""
+  lines: []
+  noticed: []
+  overall: "NO PR"
+  summary: "the issue has no open pull request; the pipeline stopped before publishing"
+# The deterministic parser emits the object the agent wrote to its report file.
+
 evidence:
   ok: "true"
   problems: ""
   overall: "NO PR"
   checked_at: "1700000100000"
-review:
+review: "stub: the reviewer wrote review-verdict.json"
+
+# The deterministic parser emits the verdict the reviewer wrote to its file.
+
+review-format:
   outcome: nothing
   pr: ''
   sha: ''

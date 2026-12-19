@@ -1,4 +1,8 @@
 # Dry-run fixture: a merge with a deploy command set rolls out through archon-deploy.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: simple
   target: https://github.com/example/app/issues/5
@@ -15,6 +19,7 @@ subject:
   head: "abc1234"
   base: main
   files: "app/notes.py"
+  protected: ''
   started: "1700000000000"
 check-app:
   pr: "https://github.com/example/app/pull/9"
@@ -32,12 +37,34 @@ check-app:
   noticed: []
   overall: "PASS"
   summary: "stub: no defects seen"
+check-app-format:
+  pr: "https://github.com/example/app/pull/9"
+  head: "abc1234"
+  merged_with: "abc1234"
+  lines:
+  - id: C1
+    kind: criterion
+    verdict: PASS
+    text: "the endpoint answers: 200"
+    evidence: ["/artifacts/c1.txt"]
+    pre_existing: ""
+    defect: ""
+    carried_from: ""
+  noticed: []
+  overall: "PASS"
+  summary: "stub: no defects seen"
+# The deterministic parser emits the object the agent wrote to its report file.
+
 evidence:
   ok: "true"
   problems: ""
   overall: "PASS"
   checked_at: "1700000100000"
-review:
+review: "stub: the reviewer wrote review-verdict.json"
+
+# The deterministic parser emits the verdict the reviewer wrote to its file.
+
+review-format:
   outcome: merge
   pr: https://github.com/example/app/pull/9
   sha: abc1234

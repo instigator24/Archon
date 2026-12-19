@@ -6,12 +6,18 @@
  * and passes on facts: the pull request, its head, its base and the files it changes. It also
  * records when the check began, so the evidence check can tell evidence written during the
  * check from files that were already there. An empty `pr` means nothing was delivered.
+ *
+ * It also names the files among them that only the owner may change. The merge gate refuses
+ * such a pull request after the whole lap; naming them here lets the reviewer return the
+ * item to the owner in this lap instead of spending check-app and review on it first.
  */
 
-import { emit, trimmed } from '../../.shared/io.ts';
+import { emit, text, trimmed } from '../../.shared/io.ts';
+import { protectedFiles } from '../../.shared/protected-paths.ts';
 import { closes } from '../../.shared/workable.ts';
 
 const started = String(Date.now());
+const protectedPaths = text(process.env.INPUTS_PROTECTED_PATHS);
 const target = trimmed(process.env.INPUTS_TARGET);
 const chosen = trimmed(process.env.INPUTS_PR);
 const reports = `${trimmed(process.env.INPUTS_BUILDER)}\n${trimmed(process.env.INPUTS_SHIP)}`;
@@ -80,7 +86,7 @@ function ensurePr(): string {
 
 const pr = findPr() || ensurePr();
 if (pr === '') {
-  emit({ pr: '', head: '', base: '', files: '', started });
+  emit({ pr: '', head: '', base: '', files: '', protected: '', started });
 } else {
   const view = gh(['pr', 'view', pr, '--json', 'number,headRefOid,baseRefName,files']) as {
     number: number;
@@ -93,5 +99,15 @@ if (pr === '') {
   Bun.spawnSync(['git', 'fetch', '--quiet', 'origin', `+refs/pull/${view.number}/head:${ref}`]);
   const fetched = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', ref], { stdout: 'pipe' });
   const head = fetched.exitCode === 0 ? fetched.stdout.toString().trim() : view.headRefOid;
-  emit({ pr, head: head || view.headRefOid, base: view.baseRefName, files: view.files.map(f => f.path).join('\n'), started });
+  const files = view.files.map(f => f.path);
+  const owned = protectedFiles(protectedPaths, files);
+  emit({
+    pr,
+    head: head || view.headRefOid,
+    base: view.baseRefName,
+    files: files.join('\n'),
+    // `invalid` when the declaration cannot be read: the reviewer treats it as unknown, not as none.
+    protected: owned === 'invalid' ? 'protected_paths cannot be read' : owned.join('\n'),
+    started,
+  });
 }

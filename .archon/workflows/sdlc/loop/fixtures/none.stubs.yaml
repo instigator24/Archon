@@ -1,5 +1,9 @@
 # Dry-run fixture: nothing is actionable. pick returns none and every other node
 # stays skipped; an unstubbed node that ran would fail the fixture.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: none
   target: ""
@@ -10,4 +14,4 @@ pick:
   reason: "stub: everything open waits on the owner's answer in the decisions issue"
 fixture:
   expect: completed
-  reached: [pick]
+  reached: [history, pick]

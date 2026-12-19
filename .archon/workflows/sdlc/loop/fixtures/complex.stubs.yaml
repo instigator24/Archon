@@ -2,6 +2,10 @@
 # runs inline (stubs copied from ship's direct-delivered fixture, prefixed ship__);
 # the in-loop builder stays skipped (no build stub), and the black-box check and
 # reviewer still run after ship. Here the holdout catches what ship's own review passed.
+history:
+  file: stub/loop-history.json
+  capped: []
+# The record's counts are a script with no decision in them.
 pick:
   route: complex
   target: https://github.com/example/app/issues/6
@@ -10,27 +14,20 @@ pick:
   depth: normal
   area: app/
   reason: 'stub: tags need a migration and search across modules'
+# The triage block's contract, as its own deliver fixture stubs it: the decision is one
+# value, and the report pointer names an artifact the fixture does not need to hold.
 ship__triage__triage:
-  contract: READY
-  route: deliver
-  design_first: false
-  complexity: small
-  item:
-    repo:
-      host: ''
-      path: ''
-    number: 0
+  decision: { contract: READY, route: deliver }
+  type: { value: feature, reason: "stub: asks for new behavior" }
+  size: { value: s, reason: "stub: size" }
+  complexity: { value: low, reason: "stub: complexity" }
+  importance: { value: medium, reason: "stub: importance" }
+  urgency: { value: none, reason: "stub: urgency" }
+  item: { repo: { host: '', path: '' }, number: 0 }
   area_labels: []
-  proposed_edits:
-    title: ''
-    body: ''
-  blocked_reason: ''
-  blocked_by: []
+  related: []
+  report: { type: archon_artifact, run_id: fixture-run, path: triage.md }
   summary: 'stub: current code confirms a complete work order'
-  report:
-    type: archon_artifact
-    run_id: fixture-run
-    path: triage.md
 ship__gate-direct: '{"gate":"direct"}'
 ship__deliver__impl__implement:
   done: true
@@ -116,6 +113,7 @@ subject:
   head: "fixturehead"
   base: main
   files: "app/notes.py"
+  protected: ''
   started: "1700000000000"
 check-app:
   pr: "https://github.com/example/app/pull/11"
@@ -141,12 +139,42 @@ check-app:
   noticed: []
   overall: "FAIL"
   summary: "stub: holdout H1 failed"
+check-app-format:
+  pr: "https://github.com/example/app/pull/11"
+  head: "fixturehead"
+  merged_with: "fixturehead"
+  lines:
+  - id: C1
+    kind: criterion
+    verdict: PASS
+    text: "tag a note: tagged"
+    evidence: ["/artifacts/c1.txt"]
+    pre_existing: ""
+    defect: ""
+    carried_from: ""
+  - id: H1
+    kind: holdout
+    verdict: FAIL
+    text: "H1: search by tag returns notes from other users"
+    evidence: ["/artifacts/h1.txt"]
+    pre_existing: ""
+    defect: ""
+    carried_from: ""
+  noticed: []
+  overall: "FAIL"
+  summary: "stub: holdout H1 failed"
+# The deterministic parser emits the object the agent wrote to its report file.
+
 evidence:
   ok: "true"
   problems: ""
   overall: "FAIL"
   checked_at: "1700000100000"
-review:
+review: "stub: the reviewer wrote review-verdict.json"
+
+# The deterministic parser emits the verdict the reviewer wrote to its file.
+
+review-format:
   outcome: sent-back
   pr: https://github.com/example/app/pull/11
   sha: fixturehead
