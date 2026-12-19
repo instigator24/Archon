@@ -28,7 +28,18 @@ be built. Each ticket is an object with:
   Every criterion must be one the delivery itself can satisfy: proved by a test, by a
   runtime or harness observation, or by an evidence file saved in the run's artifacts
   and named in the PR body. Never require attaching files or images to the pull
-  request (the workflows cannot upload them), and never require a human action.
+  request (the workflows cannot upload them), and never require a human action. A body
+  longer than about 6000 characters is a document: it is two tickets.
+- `subsystem`: the one subsystem this ticket changes, as the project names it. A ticket
+  that would name two spans subsystems and is two tickets.
+- `areas`: the paths (files or directories) the change touches, from one to at most
+  four. A change touching more is too wide for one review.
+- `acceptance`: one entry per criterion, each `{criterion, check}`: the criterion as
+  it stands in the body, and `check` the command or observation that proves it (a test
+  filter, a request and its expected response, an evidence file and what it must
+  contain). At least one entry; there is no fixed number of criteria.
+- `out_of_scope`: optional, what a reader might expect this ticket to change and
+  deliberately does not.
 - `depends_on`: keys of earlier tickets this one needs; usually empty or one. A
   dependency is real only when this ticket cannot be built or checked without that
   ticket's change on the default branch (it calls code that ticket adds, or its
@@ -36,7 +47,8 @@ be built. Each ticket is an object with:
   or touching the same area, is not a dependency.
 - `depends_why`: one sentence per dependency saying what this ticket needs from it;
   empty when `depends_on` is empty.
-- `size`: `small_bounded`, `risky`, or `large`.
+- `size`: `small_bounded` or `risky`. There is no `large` ticket in this backlog: a
+  ticket too big for one lap is two tickets, and the check rejects it.
 
 Rules that make the backlog buildable in dependency order:
 
@@ -71,6 +83,23 @@ Rules that make the backlog buildable in dependency order:
    summary what already covers the document. That is a fact about the backlog,
    not a failure, and nothing is published.
 
+## Check your own slice before you return
+
+After writing `$ARTIFACTS_DIR/backlog.json`, run the contract check yourself:
+
+```
+ARTIFACTS_DIR="$ARTIFACTS_DIR" INPUTS_MAX_ISSUES=$read-prd.output.max_issues python3 "$read-prd.output.check_script"
+```
+
+It prints `count`, `keys` and `rejected` (each rejected ticket with its reasons) and
+exits non-zero when the slice cannot be repaired by dropping tickets. Read
+`$ARTIFACTS_DIR/backlog-rejected.md` for what it rejected and why. Fix those tickets
+(or split the ones it calls too large) and run it again until `rejected` is empty; the
+same check runs as the gate after you, and a ticket it rejects there never reaches the
+tracker. When the check reports a problem you cannot fix without inventing
+requirements, say so in the summary; do not label anything or park anything for the
+owner here.
+
 Do not create issues, edit files, or touch the tracker here; publication is a later
 node. Return `count` and a `summary`: what the first ticket establishes, the order,
-and what was left out and why.
+what was rejected and what you did about it, and what was left out and why.

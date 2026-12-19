@@ -4,10 +4,12 @@ read-prd:
   path: "PRD.md"
   characters: 2400
   max_issues: 12
+  check_script: "/pack/scripts/check-backlog.py"
 slice:
   count: 3
   summary: "stub: three tickets, the first makes the product runnable"
 check:
+  rejected: []
   count: 3
   keys: ["skeleton", "create", "view"]
 publish:

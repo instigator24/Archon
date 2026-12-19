@@ -27,8 +27,13 @@ def main() -> int:
     bound = os.environ.get("INPUTS_MAX_ISSUES", "12").strip()
     if not bound.isdigit() or not 1 <= int(bound) <= 50:
         raise ValueError("max_issues must be an integer between 1 and 50")
+    # The contract check the planner is asked to run on its own slice before it returns;
+    # the `check` node stays the gate. The script sits beside this one in the pack.
+    check_script = Path(__file__).resolve().parent / "check-backlog.py"
+    if not check_script.is_file():
+        raise ValueError(f"check-backlog.py is missing beside read-prd.py: {check_script}")
     print(json.dumps({"path": str(path.relative_to(root)), "characters": len(text),
-                      "max_issues": int(bound)}))
+                      "max_issues": int(bound), "check_script": str(check_script)}))
     return 0
 
 

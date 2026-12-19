@@ -23,12 +23,21 @@ Then work in backlog order, one ticket at a time:
 1. The ticket's marker is the line `<!-- archon-backlog: <key> -->`. If any listed
    issue's body contains that exact line, record that issue's URL under `existing`
    and move on: never post the ticket twice.
-2. Otherwise create the issue with `gh issue create` from a body file: the ticket
-   body, then a blank line, then `Depends on: #<n>` for each dependency using the
-   numbers created or found earlier in this run, then the marker as the last line.
-   Use the repository's issue template if one exists. Read the created issue back and
-   record its URL under `created`.
+2. Otherwise create the issue with `gh issue create` from a body file, laid out as the
+   repository's issue template (`.github/ISSUE_TEMPLATE/`) when one exists, and
+   otherwise as: the ticket body, a blank line, a `## Acceptance` section with one
+   `- [ ]` line per `acceptance` entry (the criterion, then ` (check: ...)` with its
+   `check`), then `## Scope` with `- Subsystem:`, `- Areas:` (the paths in backticks)
+   and, when present, `- Out of scope:` lines, then a blank line, then
+   `Depends on: #<n>` for each dependency using the numbers created or found earlier in
+   this run (exactly that line format, one per dependency, and nothing when there are
+   none), then the marker as the last line. Read the created issue back and record its
+   URL under `created`.
 3. After an uncertain write, read before retrying. Never retry a create blindly.
+
+Only `$ARTIFACTS_DIR/backlog.json` holds publishable tickets: the check has already
+removed every rejected one and listed them in `$ARTIFACTS_DIR/backlog-rejected.md`.
+Never publish, relabel or park a rejected ticket; it is not yours to rescue here.
 
 Write `$ARTIFACTS_DIR/backlog-publication.md` with every ticket, its outcome and URL.
 Return `published=true` only when every ticket was created or already present, plus

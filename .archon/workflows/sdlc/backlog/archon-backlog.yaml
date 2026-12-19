@@ -34,10 +34,13 @@ nodes:
         path: { type: string }
         characters: { type: integer }
         max_issues: { type: integer }
-      required: [path, characters, max_issues]
+        # The contract check's path, for the planner's own self-check before it returns.
+        check_script: { type: string }
+      required: [path, characters, max_issues, check_script]
 
   # The one judgment node. Large tier: slicing a product into the right first
-  # ticket is planning, not routine work.
+  # ticket is planning, not routine work. The planner runs the contract check on its
+  # own slice (see slice-backlog.md) and fixes what it rejects before returning.
   - id: slice
     command: slice-backlog
     depends_on: [read-prd]
@@ -50,8 +53,11 @@ nodes:
         summary: { type: string }
       required: [count, summary]
 
-  # Shape, uniqueness, dependency order and the bound are checked before anything
-  # is published; a slice that fails here fails the run.
+  # Shape, uniqueness, dependency order, the bound and the ticket contract (one
+  # subsystem, at most four areas, a check for every criterion, no `large` ticket, a
+  # body that is a contract) are checked before anything is published. A ticket that
+  # fails the contract is left out and named in backlog-rejected.md; a slice that
+  # cannot be repaired by dropping tickets fails the run here.
   - id: check
     script: check-backlog
     runtime: uv
@@ -63,7 +69,15 @@ nodes:
       properties:
         count: { type: integer }
         keys: { type: array, items: { type: string } }
-      required: [count, keys]
+        rejected:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              reasons: { type: array, items: { type: string } }
+            required: [key, reasons]
+      required: [count, keys, rejected]
 
   # An empty slice (the tracker already carries everything the document yields)
   # asks nobody and publishes nothing; the run completes with the planner's summary.
